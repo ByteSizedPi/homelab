@@ -23,11 +23,18 @@ services:
       - /mnt/vault/Pictures/library:/mnt/photos:ro
     env_file:
       - .env
-    ports:
-      - '2283:2283'
     depends_on:
       - redis
       - database
+    networks:
+      - immich_internal
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.immich.rule=Host(`immich.home`)"
+      - "traefik.http.routers.immich.entrypoints=web"
+      - "traefik.http.services.immich.loadbalancer.server.port=2283"
+      - "traefik.docker.network=proxy"
     restart: always
     healthcheck:
       disable: false
@@ -44,6 +51,8 @@ services:
       - model-cache:/cache
     env_file:
       - .env
+    networks:
+      - immich_internal
     restart: always
     healthcheck:
       disable: false
@@ -51,6 +60,8 @@ services:
   redis:
     container_name: immich_redis
     image: docker.io/valkey/valkey:8-bookworm@sha256:fea8b3e67b15729d4bb70589eb03367bab9ad1ee89c876f54327fc7c6e618571
+    networks:
+      - immich_internal
     healthcheck:
       test: redis-cli ping || exit 1
     restart: always
@@ -68,8 +79,17 @@ services:
     volumes:
       # Do not edit the next line. If you want to change the database storage location on your system, edit the value of DB_DATA_LOCATION in the .env file
       - ${DB_DATA_LOCATION}:/var/lib/postgresql/data
+    networks:
+      - immich_internal
     shm_size: 128mb
     restart: always
+
+networks:
+  immich_internal:
+    name: immich_internal
+    driver: bridge
+  proxy:
+    external: true
 
 volumes:
   model-cache:

@@ -9,11 +9,19 @@ services:
       - WEBUI_PORT=8080
     volumes:
       - ./qbittorrent:/config
-      - /mnt/scratch/torrents:/data/torrents
+      - /home/jjserver/services/data:/data
     ports:
-      - 8080:8080
-      - 6881:6881
-      - 6881:6881/udp
+      - 6881:6881      # BitTorrent port (must remain exposed)
+      - 6881:6881/udp  # BitTorrent port UDP
+    networks:
+      - media
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.qbittorrent.rule=Host(`qbit.home`)"
+      - "traefik.http.routers.qbittorrent.entrypoints=web"
+      - "traefik.http.services.qbittorrent.loadbalancer.server.port=8080"
+      - "traefik.docker.network=proxy"
     restart: unless-stopped
 
   prowlarr:
@@ -25,8 +33,17 @@ services:
       - TZ=Africa/Johannesburg
     volumes:
       - ./prowlarr:/config
-    ports:
-      - 9696:9696
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - media
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.prowlarr.rule=Host(`prowlarr.home`)"
+      - "traefik.http.routers.prowlarr.entrypoints=web"
+      - "traefik.http.services.prowlarr.loadbalancer.server.port=9696"
+      - "traefik.docker.network=proxy"
     restart: unless-stopped
 
   flaresolverr:
@@ -35,8 +52,8 @@ services:
     environment:
       - LOG_LEVEL=info
       - TZ=Africa/Johannesburg
-    ports:
-      - 8191:8191
+    networks:
+      - media 
     restart: unless-stopped
 
   radarr:
@@ -48,10 +65,18 @@ services:
       - TZ=Africa/Johannesburg
     volumes:
       - ./radarr:/config
-      - /mnt/scratch/media/movies:/movies
-      - /mnt/scratch/torrents:/data/torrents
-    ports:
-      - 7878:7878
+      - /home/jjserver/services/data:/data
+    networks:
+      - media
+      - proxy
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.radarr.rule=Host(`radarr.home`)"
+      - "traefik.http.routers.radarr.entrypoints=web"
+      - "traefik.http.services.radarr.loadbalancer.server.port=7878"
+      - "traefik.docker.network=proxy"
     restart: unless-stopped
 
   sonarr:
@@ -63,25 +88,18 @@ services:
       - TZ=Africa/Johannesburg
     volumes:
       - ./sonarr:/config
-      - /mnt/scratch/media/tv:/tv
-      - /mnt/scratch/torrents:/data/torrents
-    ports:
-      - 8989:8989
-    restart: unless-stopped
-
-  bazarr:
-    image: lscr.io/linuxserver/bazarr:latest
-    container_name: bazarr
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Africa/Johannesburg
-    volumes:
-      - ./bazarr:/config
-      - /mnt/scratch/media/movies:/movies
-      - /mnt/scratch/media/tv:/tv
-    ports:
-      - 6767:6767
+      - /home/jjserver/services/data:/data
+    networks:
+      - media
+      - proxy
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.sonarr.rule=Host(`sonarr.home`)"
+      - "traefik.http.routers.sonarr.entrypoints=web"
+      - "traefik.http.services.sonarr.loadbalancer.server.port=8989"
+      - "traefik.docker.network=proxy"
     restart: unless-stopped
 
   jellyfin:
@@ -93,11 +111,42 @@ services:
       - TZ=Africa/Johannesburg
     volumes:
       - ./jellyfin:/config
-      - /mnt/scratch/media/tv:/data/tvshows
-      - /mnt/scratch/media/movies:/data/movies
-    ports:
-      - 8096:8096
+      - /home/jjserver/services/data:/data
+    networks:
+      - media
+      - proxy
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.jellyfin.rule=Host(`jellyfin.home`)"
+      - "traefik.http.routers.jellyfin.entrypoints=web"
+      - "traefik.http.services.jellyfin.loadbalancer.server.port=8096"
+      - "traefik.docker.network=proxy"
     restart: unless-stopped
+
+  plex:
+    image: lscr.io/linuxserver/plex:latest
+    container_name: plex
+    restart: unless-stopped
+    networks:
+      - media
+      - proxy
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Africa/Johannesburg
+      - VERSION=docker
+      - UMASK=022
+      # - PLEX_CLAIM=claim-MupUaJnZsB9iKLgBSrmJ
+    volumes:
+      - ./plex:/config
+      - /home/jjserver/services/data/media:/data/media
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.plex.rule=Host(`plex.home`)"
+      - "traefik.http.routers.plex.entrypoints=web"
+      - "traefik.http.services.plex.loadbalancer.server.port=32400"
 
   jellyseerr:
     image: fallenbagel/jellyseerr:latest
@@ -107,6 +156,24 @@ services:
       - TZ=Africa/Johannesburg
     volumes:
       - ./jellyseerr:/app/config
-    ports:
-      - 5055:5055
+    dns:
+      - 9.9.9.9
+      - 1.1.1.1
+    networks:
+      - media
+      - proxy
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.jellyseerr.rule=Host(`jellyseerr.home`)"
+      - "traefik.http.routers.jellyseerr.entrypoints=web"
+      - "traefik.http.services.jellyseerr.loadbalancer.server.port=5055"
+      - "traefik.docker.network=proxy"
     restart: unless-stopped
+
+networks:
+  media:
+    external: true
+  proxy:
+    external: true

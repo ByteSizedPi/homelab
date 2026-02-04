@@ -1,0 +1,33 @@
+services:
+  adguardhome:
+    image: adguard/adguardhome:latest
+    container_name: adguardhome
+    restart: unless-stopped
+    networks:
+      - adguard
+      - proxy
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      # - "853:853/tcp"   # DNS over TLS
+    environment:
+      - TZ=Africa/Johannesburg
+    volumes:
+      - ./work:/opt/adguardhome/work
+      - ./conf:/opt/adguardhome/conf
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.adguard.rule=Host(`adguard.home`)"
+      - "traefik.http.routers.adguard.entrypoints=web"
+      - "traefik.http.services.adguard.loadbalancer.server.port=3000"
+
+volumes:
+  adguard_work:
+  adguard_conf:
+
+networks:
+  adguard:
+    external: true
+  proxy:
+    external: true
+

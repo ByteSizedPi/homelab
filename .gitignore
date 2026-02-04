@@ -1,0 +1,41 @@
+# Ignore everything
+*
+
+# Allow .gitignore itself
+!.gitignore
+
+# Allow directories at level 1 and 2 (needed to traverse)
+!*/
+!/*/*/
+
+# Allow .yml and .yaml files up to 3 levels deep
+!*.yml
+!*.yaml
+!*/*.yml
+!*/*.yaml
+!*/*/*.yml
+!*/*/*.yaml
+
+# Block anything at 4+ levels deep
+*/*/*
+
+# Ignore specific directories
+infra/portainer/data/
+apps/immich/postgres/
+infra/netdata/
+
+media/**
+!media/**/
+
+# Ignore environment files (create .env.example instead)
+.env
+
+# Ignore database files
+*.db
+*.db-shm
+*.db-wal
+
+# Ignore log files
+*.log
+**/*.log
+
