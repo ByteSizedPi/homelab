@@ -9,27 +9,45 @@ services:
       - proxy
     ports:
       - "80:80"
+      - "443:443"
       - "8080:8080"
     environment:
       - TZ=Africa/Johannesburg
     command:
-      - "--api.dashboard=true"
+      # EntryPoints
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.websecure.http.tls=true"
+
+      # File provider watches all files in /dynamic (tls.yaml, services.yml, etc.)
+      - "--providers.file.directory=/dynamic"
+      - "--providers.file.watch=true"
+
+      # Providers
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
       - "--providers.docker.network=proxy"
-      - "--providers.file.directory=/etc/traefik/dynamic"
-      - "--providers.file.watch=true"
-      - "--entrypoints.web.address=:80"
+
+      # API & Dashboard
+      - "--api.dashboard=true"
+      - "--api.insecure=true"
+
+      # Observability
       - "--log.level=INFO"
+      - "--accesslog=true"
+      - "--metrics.prometheus=true"
+
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-      - ./dynamic:/etc/traefik/dynamic:ro
-      - ./certs:/etc/traefik/certs:rw
+      - ./certs:/certs:ro
+      - ./dynamic:/dynamic:ro
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.dashboard.rule=Host(`traefik.home`)"
-      - "traefik.http.routers.dashboard.entrypoints=web"
+      - "traefik.http.routers.dashboard.entrypoints=websecure"
       - "traefik.http.routers.dashboard.service=api@internal"
+      - "traefik.http.routers.dashboard.tls=true"
+
 
 networks:
   proxy:

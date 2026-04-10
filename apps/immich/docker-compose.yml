@@ -19,8 +19,8 @@ services:
     volumes:
       # Do not edit the next line. If you want to change the media storage location on your system, edit the value of UPLOAD_LOCATION in the .env file
       - ${UPLOAD_LOCATION}:/data
+      - /mnt/raid5/photos/library:/mnt/library:ro
       - /etc/localtime:/etc/localtime:ro
-      - /mnt/vault/Pictures/library:/mnt/photos:ro
     env_file:
       - .env
     depends_on:
@@ -31,8 +31,12 @@ services:
       - proxy
     labels:
       - "traefik.enable=true"
+      - "traefik.http.routers.immich-http.rule=Host(`immich.home`)"
+      - "traefik.http.routers.immich-http.entrypoints=web"
+      - "traefik.http.routers.immich-http.service=immich"
       - "traefik.http.routers.immich.rule=Host(`immich.home`)"
-      - "traefik.http.routers.immich.entrypoints=web"
+      - "traefik.http.routers.immich.entrypoints=websecure"
+      - "traefik.http.routers.immich.tls=true"
       - "traefik.http.services.immich.loadbalancer.server.port=2283"
       - "traefik.docker.network=proxy"
     restart: always

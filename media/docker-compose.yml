@@ -9,7 +9,9 @@ services:
       - WEBUI_PORT=8080
     volumes:
       - ./qbittorrent:/config
-      - /home/jjserver/services/data:/data
+      - /mnt/raid5:/data
+    security_opt:
+      - no-new-privileges:true
     ports:
       - 6881:6881      # BitTorrent port (must remain exposed)
       - 6881:6881/udp  # BitTorrent port UDP
@@ -19,9 +21,16 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.qbittorrent.rule=Host(`qbit.home`)"
-      - "traefik.http.routers.qbittorrent.entrypoints=web"
+      - "traefik.http.routers.qbittorrent.entrypoints=websecure"
+      - "traefik.http.routers.qbittorrent.tls=true"
       - "traefik.http.services.qbittorrent.loadbalancer.server.port=8080"
       - "traefik.docker.network=proxy"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
   prowlarr:
@@ -31,6 +40,7 @@ services:
       - PUID=1000
       - PGID=1000
       - TZ=Africa/Johannesburg
+      - DOTNET_SYSTEM_NET_DISABLEIPV6=true
     volumes:
       - ./prowlarr:/config
     security_opt:
@@ -41,20 +51,39 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.prowlarr.rule=Host(`prowlarr.home`)"
-      - "traefik.http.routers.prowlarr.entrypoints=web"
+      - "traefik.http.routers.prowlarr.entrypoints=websecure"
+      - "traefik.http.routers.prowlarr.tls=true"
       - "traefik.http.services.prowlarr.loadbalancer.server.port=9696"
       - "traefik.docker.network=proxy"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9696/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:latest
     container_name: flaresolverr
+    security_opt:
+      - no-new-privileges:true
     environment:
       - LOG_LEVEL=info
       - TZ=Africa/Johannesburg
     networks:
-      - media 
+      - media
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8191/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1g
 
   radarr:
     image: lscr.io/linuxserver/radarr:latest
@@ -65,7 +94,7 @@ services:
       - TZ=Africa/Johannesburg
     volumes:
       - ./radarr:/config
-      - /home/jjserver/services/data:/data
+      - /mnt/raid5:/data
     networks:
       - media
       - proxy
@@ -74,9 +103,16 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.radarr.rule=Host(`radarr.home`)"
-      - "traefik.http.routers.radarr.entrypoints=web"
+      - "traefik.http.routers.radarr.entrypoints=websecure"
+      - "traefik.http.routers.radarr.tls=true"
       - "traefik.http.services.radarr.loadbalancer.server.port=7878"
       - "traefik.docker.network=proxy"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7878/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
   sonarr:
@@ -88,7 +124,7 @@ services:
       - TZ=Africa/Johannesburg
     volumes:
       - ./sonarr:/config
-      - /home/jjserver/services/data:/data
+      - /mnt/raid5:/data
     networks:
       - media
       - proxy
@@ -97,9 +133,16 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.sonarr.rule=Host(`sonarr.home`)"
-      - "traefik.http.routers.sonarr.entrypoints=web"
+      - "traefik.http.routers.sonarr.entrypoints=websecure"
+      - "traefik.http.routers.sonarr.tls=true"
       - "traefik.http.services.sonarr.loadbalancer.server.port=8989"
       - "traefik.docker.network=proxy"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8989/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
   jellyfin:
@@ -111,7 +154,11 @@ services:
       - TZ=Africa/Johannesburg
     volumes:
       - ./jellyfin:/config
-      - /home/jjserver/services/data:/data
+      - /mnt/raid5:/data
+    ports:
+      - "8096:8096"       # Direct HTTP access (TV clients, LAN devices)
+      - "1900:1900/udp"   # DLNA/SSDP discovery
+      - "7359:7359/udp"   # Jellyfin client auto-discovery
     networks:
       - media
       - proxy
@@ -119,46 +166,31 @@ services:
       - no-new-privileges:true
     labels:
       - "traefik.enable=true"
+      - "traefik.http.routers.jellyfin-http.rule=Host(`jellyfin.home`)"
+      - "traefik.http.routers.jellyfin-http.entrypoints=web"
+      - "traefik.http.routers.jellyfin-http.service=jellyfin"
       - "traefik.http.routers.jellyfin.rule=Host(`jellyfin.home`)"
-      - "traefik.http.routers.jellyfin.entrypoints=web"
+      - "traefik.http.routers.jellyfin.entrypoints=websecure"
+      - "traefik.http.routers.jellyfin.tls=true"
       - "traefik.http.services.jellyfin.loadbalancer.server.port=8096"
       - "traefik.docker.network=proxy"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8096/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
     restart: unless-stopped
 
-  plex:
-    image: lscr.io/linuxserver/plex:latest
-    container_name: plex
-    restart: unless-stopped
-    networks:
-      - media
-      - proxy
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Africa/Johannesburg
-      - VERSION=docker
-      - UMASK=022
-      # - PLEX_CLAIM=claim-MupUaJnZsB9iKLgBSrmJ
-    volumes:
-      - ./plex:/config
-      - /home/jjserver/services/data/media:/data/media
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.plex.rule=Host(`plex.home`)"
-      - "traefik.http.routers.plex.entrypoints=web"
-      - "traefik.http.services.plex.loadbalancer.server.port=32400"
-
-  jellyseerr:
-    image: fallenbagel/jellyseerr:latest
-    container_name: jellyseerr
+  seerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    container_name: seerr
+    init: true
     environment:
       - LOG_LEVEL=info
       - TZ=Africa/Johannesburg
     volumes:
       - ./jellyseerr:/app/config
-    dns:
-      - 9.9.9.9
-      - 1.1.1.1
     networks:
       - media
       - proxy
@@ -166,10 +198,17 @@ services:
       - no-new-privileges:true
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.jellyseerr.rule=Host(`jellyseerr.home`)"
-      - "traefik.http.routers.jellyseerr.entrypoints=web"
-      - "traefik.http.services.jellyseerr.loadbalancer.server.port=5055"
+      - "traefik.http.routers.seerr.rule=Host(`seerr.home`)"
+      - "traefik.http.routers.seerr.entrypoints=websecure"
+      - "traefik.http.routers.seerr.tls=true"
+      - "traefik.http.services.seerr.loadbalancer.server.port=5055"
       - "traefik.docker.network=proxy"
+    healthcheck:
+      test: ["CMD", "wget", "-qO/dev/null", "http://localhost:5055/api/v1/status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     restart: unless-stopped
 
 networks:
